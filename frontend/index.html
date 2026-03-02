@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF to Excel</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 28rem;
+      margin: 3rem auto;
+      padding: 0 1rem;
+    }
+    h1 { font-size: 1.5rem; margin-bottom: 1.5rem; }
+    form { display: flex; flex-direction: column; gap: 1rem; }
+    input[type="file"] { padding: 0.5rem 0; }
+    button {
+      padding: 0.6rem 1rem;
+      font-size: 1rem;
+      cursor: pointer;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 0.375rem;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .message { min-height: 1.5rem; color: #666; }
+    .message.error { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <h1>PDF to Excel</h1>
+  <form id="form">
+    <label for="file">Choose a PDF or image file</label>
+    <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,image/*" required>
+    <button type="submit" id="submit">Convert</button>
+  </form>
+  <p class="message" id="message" aria-live="polite"></p>
+
+  <script>
+    const form = document.getElementById('form');
+    const fileInput = document.getElementById('file');
+    const submitBtn = document.getElementById('submit');
+    const messageEl = document.getElementById('message');
+
+    function setMessage(text, isError) {
+      messageEl.textContent = text;
+      messageEl.classList.toggle('error', !!isError);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      submitBtn.disabled = true;
+      setMessage('Converting…', false);
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const res = await fetch('/convert', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setMessage(data.detail || 'Conversion failed.', true);
+          return;
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'converted.xlsx';
+        a.click();
+        URL.revokeObjectURL(url);
+        setMessage('Download started.');
+        fileInput.value = '';
+      } catch (err) {
+        setMessage('Conversion failed.', true);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
